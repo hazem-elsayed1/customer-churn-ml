@@ -2,6 +2,25 @@
 
 End-to-end machine learning project for predicting customer churn using the IBM Telco Customer Churn dataset.
 
+## Held-Out Test Results
+
+The final model, Logistic Regression (`C=0.1`, `class_weight="balanced"`), was evaluated once on a stratified held-out test set of **1,409 customers**. The test set was not used for model selection, tuning, or threshold selection. Predictions use the saved decision threshold of **0.54**.
+
+| Metric | Test score |
+|---|---:|
+| Accuracy | 0.7544 |
+| Precision | 0.5260 |
+| Recall | 0.7567 |
+| F1 | 0.6206 |
+| ROC-AUC | 0.8408 |
+| PR-AUC | 0.6330 |
+
+Of the 374 test customers who churned, the model flags 283 (recall 75.7%). Of the 538 customers it flags, 283 churned (precision 52.6%). See [Final Test Evaluation](#final-test-evaluation) for the confusion matrix and [Train vs Test Diagnostic](#train-vs-test-diagnostic) for the comparison with training performance.
+
+The 0.54 threshold was chosen using training data only. [Threshold Selection](#threshold-selection) shows how precision and recall change across thresholds.
+
+---
+
 The project covers the complete machine learning workflow:
 
 - Data understanding
@@ -322,6 +341,29 @@ OOF performance at this threshold:
 | Recall | 0.7732 |
 | F1 | 0.6374 |
 
+### Precision and Recall Across Thresholds
+
+![Line chart of out-of-fold precision and recall on the training data for decision thresholds from 0.20 to 0.81. Precision rises from about 0.38 to 0.73 and recall falls from about 0.96 to 0.37. The selected threshold 0.54 is marked, with precision 0.542 and recall 0.773.](reports/figures/threshold_precision_recall.png)
+
+The chart uses the same out-of-fold predictions on the training split as the threshold search above. It does not use the held-out test set. A higher threshold flags fewer customers, so precision rises and recall falls.
+
+| Threshold | Precision | Recall | F1 |
+|---:|---:|---:|---:|
+| 0.30 | 0.4231 | 0.9244 | 0.5806 |
+| 0.40 | 0.4715 | 0.8629 | 0.6098 |
+| 0.50 | 0.5192 | 0.7973 | 0.6289 |
+| **0.54 (selected)** | **0.5422** | **0.7732** | **0.6374** |
+| 0.60 | 0.5757 | 0.7124 | 0.6368 |
+| 0.70 | 0.6320 | 0.5813 | 0.6056 |
+
+F1 is nearly flat between 0.54 and 0.60, so a threshold in that range mainly trades recall for precision rather than improving overall F1.
+
+The chart can be regenerated without changing the saved model. The command fits fresh, unfitted clones of the saved pipeline within the existing training-only cross-validation procedure: the same 5-fold stratified split of the training data that selected the threshold. It then checks that the sweep selects the saved threshold. The saved model in `models/churn_model.joblib` is only read; it is never refit or overwritten.
+
+```bash
+python -m src.threshold_chart
+```
+
 F1 was used as the threshold-selection objective because no real business cost matrix was available.
 
 In a production environment, the threshold should ideally reflect the business cost of false negatives and false positives.
@@ -517,6 +559,7 @@ Current tests cover:
 - Training metric calculation
 - Final model selection
 - Exact out-of-fold threshold selection
+- Threshold chart rendering and threshold validation
 
 Run all tests with:
 
@@ -527,7 +570,7 @@ pytest
 Current test result:
 
 ```text
-19 passed
+21 passed
 ```
 
 ---
@@ -549,15 +592,21 @@ customer-churn-ml/
 │   ├── 02_eda.ipynb
 │   └── 03_model_experiments.ipynb
 │
+├── reports/
+│   └── figures/
+│       └── threshold_precision_recall.png
+│
 ├── src/
 │   ├── __init__.py
 │   ├── data_processing.py
 │   ├── train.py
-│   └── predict.py
+│   ├── predict.py
+│   └── threshold_chart.py
 │
 ├── tests/
 │   ├── test_data_processing.py
 │   ├── test_predict.py
+│   ├── test_threshold_chart.py
 │   └── test_train.py
 │
 ├── .github/
